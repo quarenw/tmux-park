@@ -23,13 +23,42 @@ fi
 
 choice=""
 if command -v fzf >/dev/null 2>&1; then
+	fzf_opts=(--height=100% --border --reverse)
+	vim_mode="$(get_tmux_option "$vim_mode_option" "$default_vim_mode")"
+
+	if [ "$vim_mode" = "on" ] && fzf_supports_disabled; then
+		mode_file="$(mktemp "${TMPDIR:-/tmp}/tmux-park-mode.XXXXXXXX")"
+		rm -f "$mode_file"
+		trap 'rm -f "$mode_file"' EXIT INT TERM HUP
+
+		keys="j,k,h,l,g,G,q,i,a,/"
+		fzf_opts+=(
+			--disabled
+			--prompt='park > '
+			--header=$'tmux-park — parking KILLS the processes, it does not suspend them\nj/k move    i find    enter select    esc cancel'
+			--bind 'j:down,k:up,h:ignore,l:ignore,g:first,G:last,ctrl-d:half-page-down,ctrl-u:half-page-up,ctrl-f:page-down,ctrl-b:page-up,q:abort'
+			--bind "i:enable-search+unbind($keys)+change-prompt(park [find] > )+execute-silent(touch '$mode_file')"
+			--bind "a:enable-search+unbind($keys)+change-prompt(park [find] > )+execute-silent(touch '$mode_file')"
+			--bind "/:enable-search+unbind($keys)+change-prompt(park [find] > )+execute-silent(touch '$mode_file')"
+		)
+		if fzf_supports_transform; then
+			fzf_opts+=(--bind "esc:transform:if [ -f '$mode_file' ]; then rm -f '$mode_file'; echo \"disable-search+rebind($keys)+change-prompt(park > )\"; else echo \"abort\"; fi")
+		else
+			fzf_opts+=(--bind "esc:disable-search+rebind($keys)+change-prompt(park > )")
+		fi
+	else
+		fzf_opts+=(
+			--prompt='park > '
+			--header='tmux-park — parking KILLS the processes, it does not suspend them'
+		)
+	fi
+
 	choice="$(printf '%s\n' \
 		"park this window" \
 		"park this session" \
 		"browse parked ($count)" \
 		"doctor" |
-		fzf --height=100% --border --reverse --prompt='park > ' \
-			--header='tmux-park — parking KILLS the processes, it does not suspend them')"
+		fzf "${fzf_opts[@]}")" || true
 else
 	printf '\n  tmux-park\n'
 	printf '  parking KILLS the processes; it does not suspend them\n\n'

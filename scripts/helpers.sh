@@ -158,6 +158,16 @@ tmux_version_ok() {
 	return 1
 }
 
+# --- fzf capabilities ------------------------------------------------------
+
+fzf_supports_disabled() {
+	echo "" | fzf --disabled --filter="" >/dev/null 2>&1
+}
+
+fzf_supports_transform() {
+	echo "" | fzf --bind "load:transform:echo abort" --filter="" >/dev/null 2>&1
+}
+
 # --- resurrect interop (resolved lazily, never at plugin load) --------------
 # resurrect.tmux publishes @resurrect-*-script-path at ITS load; TPM may load
 # park first, so these must not be read until they are actually needed.

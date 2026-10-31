@@ -34,6 +34,9 @@ patch_last_option="@park-patch-resurrect-last"
 default_stale_days="90"
 stale_days_option="@park-stale-days"
 
+default_vim_mode="on"                   # on | off
+vim_mode_option="@park-vim-mode"
+
 # Key bindings: unset by default. The plugin binds nothing unless the user opts in.
 menu_key_option="@park-menu-key"
 window_key_option="@park-window-key"

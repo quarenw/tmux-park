@@ -133,14 +133,43 @@ fi
 # --- picker -----------------------------------------------------------------
 
 if command -v fzf >/dev/null 2>&1; then
-	sel="$(all_lines | sort -r | fzf \
-		--delimiter="$TAB" --with-nth=2.. \
-		--height=100% --border --reverse \
-		--prompt='unpark > ' \
-		--header=$'enter unpark    ctrl-n unpark as new session    ctrl-d delete    esc cancel' \
-		--preview="'$CURRENT_DIR/list.sh' --preview {1}" \
-		--preview-window=right:55%:wrap \
-		--expect=ctrl-d,ctrl-n)"
+	fzf_opts=(
+		--delimiter="$TAB" --with-nth=2..
+		--height=100% --border --reverse
+		--preview="'$CURRENT_DIR/list.sh' --preview {1}"
+		--preview-window=right:55%:wrap
+		--expect=ctrl-d,ctrl-n
+	)
+	vim_mode="$(get_tmux_option "$vim_mode_option" "$default_vim_mode")"
+
+	if [ "$vim_mode" = "on" ] && fzf_supports_disabled; then
+		mode_file="$(mktemp "${TMPDIR:-/tmp}/tmux-park-mode.XXXXXXXX")"
+		rm -f "$mode_file"
+		trap 'rm -f "$mode_file"' EXIT INT TERM HUP
+
+		keys="j,k,h,l,g,G,J,K,q,i,a,/"
+		fzf_opts+=(
+			--disabled
+			--prompt='unpark > '
+			--header=$'j/k move    i find    enter unpark    ctrl-n new session    ctrl-d delete    esc cancel'
+			--bind 'j:down,k:up,h:ignore,l:ignore,g:first,G:last,J:preview-down,K:preview-up,ctrl-e:preview-down,ctrl-y:preview-up,ctrl-u:half-page-up,ctrl-f:page-down,ctrl-b:page-up,q:abort'
+			--bind "i:enable-search+unbind($keys)+change-prompt(unpark [find] > )+execute-silent(touch '$mode_file')"
+			--bind "a:enable-search+unbind($keys)+change-prompt(unpark [find] > )+execute-silent(touch '$mode_file')"
+			--bind "/:enable-search+unbind($keys)+change-prompt(unpark [find] > )+execute-silent(touch '$mode_file')"
+		)
+		if fzf_supports_transform; then
+			fzf_opts+=(--bind "esc:transform:if [ -f '$mode_file' ]; then rm -f '$mode_file'; echo \"disable-search+rebind($keys)+change-prompt(unpark > )\"; else echo \"abort\"; fi")
+		else
+			fzf_opts+=(--bind "esc:disable-search+rebind($keys)+change-prompt(unpark > )")
+		fi
+	else
+		fzf_opts+=(
+			--prompt='unpark > '
+			--header=$'enter unpark    ctrl-n unpark as new session    ctrl-d delete    esc cancel'
+		)
+	fi
+
+	sel="$(all_lines | sort -r | fzf "${fzf_opts[@]}")" || true
 	key="$(printf '%s\n' "$sel" | head -1)"
 	line="$(printf '%s\n' "$sel" | sed -n '2p')"
 	id="${line%%$TAB*}"
